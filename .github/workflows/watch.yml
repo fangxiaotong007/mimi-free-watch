@@ -1,0 +1,52 @@
+name: mimi-free-watch
+
+on:
+  schedule:
+    # UTC 00:00 = 北京时间 08:00
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 检查网站并更新 README
+        run: |
+          check() {
+            code=$(curl -L -o /dev/null -s -w '%{http_code}' --max-time 30 "$1" || echo 000)
+            if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
+              result="✅ 能打开"
+            else
+              result="❌ 打不开"
+            fi
+            echo "| $1 | $result | HTTP $code |"
+          }
+          NOW=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S %Z')
+          {
+            echo "# mimi-free-watch"
+            echo ""
+            echo "每天北京时间 08:00 自动检查以下网站是否能打开，结果更新在本 README。"
+            echo ""
+            echo "最近检查时间（北京时间）：$NOW"
+            echo ""
+            echo "| 网站 | 结果 | 状态码 |"
+            echo "| --- | --- | --- |"
+            check "https://www.freestyle.sh/pricing"
+            check "https://devsky.cloud"
+          } > README.md
+          cat README.md
+      - name: 提交结果
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "README 无变化，跳过提交"
+          else
+            git commit -m "chore: 更新网站检查结果 $(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M %Z')"
+            git push
+          fi
